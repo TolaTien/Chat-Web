@@ -1,15 +1,15 @@
 import express, {Application, Request, Response} from "express";
 import "dotenv/config"
-import { createServer } from "http";
-import {Server, Socket } from "socket.io"
-import {connectDB} from "../src/config/connectDB"
+import {connectDB} from "./config/connectDB";
 import apiRouter from "./routes/index.routes"
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import {app, server} from "./config/socket";
+import path from "path";
 
-const app: Application = express();
-const PORT =  process.env.PORT ;
-const sever = createServer(app);
+
+const PORT = process.env.PORT;
+const __dirname = path.resolve();
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
@@ -23,24 +23,16 @@ app.use(
 app.use(apiRouter )
 app.use("/uploads", express.static("uploads"))
 
-const io = new Server(sever, {
-    cors: {
-        origin: ["http://localhost:5173"],
-        methods: ["GET", "POST", "DELETE", "PUT"],
-        credentials: true
-    }
-})
+if (process.env.NODE_ENV === "production") {
+  const frontendDistPath = path.join(__dirname, "../frontend/dist");
+  app.use(express.static(frontendDistPath));
 
-io.on("connection", (socket: Socket) => {
-    console.log(socket.id)
-})
+  app.get("*", (req: Request, res: Response) => {
+    res.sendFile(path.join(frontendDistPath, "index.html"));
+  });
+}
 
-app.get("/", (req: Request, res: Response) => {
-    res.send("HELLO WORLD!")
-})
-
-sever.listen(PORT, () =>{
+server.listen(PORT, () =>{
     console.log(`Server is running ${PORT}`);
     connectDB()
-    
 })

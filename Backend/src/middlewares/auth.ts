@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { verifyToken } from "../services/jwt";
+import { createToken, verifyToken } from "../services/jwt";
 
 export const authUser = async (req: Request, res: Response, next: NextFunction) => {
     try{
@@ -12,9 +12,27 @@ export const authUser = async (req: Request, res: Response, next: NextFunction) 
             return res.status(401).json({message: "Token đã hết hạn"});
         }
         req.user = data;
-        next()
+        return next();
     }catch(err: any){
-        console.log(err)
-        return res.status(401).json({message: "Token đã hết hạn"});
+        try{
+            const refreshToken = req.cookies.refreshtoken;
+
+            if (!refreshToken) {
+                return res.status(401).json({ message: "Hết phiên đăng nhập" });
+            }
+
+            const decoded = verifyToken(refreshToken);
+            const newAccessToken = createToken({
+                userId: decoded.userId,
+            });
+
+            res.cookie("token", newAccessToken, { httpOnly: true, sameSite: "strict"});
+
+            req.user = decoded;
+            return next();
+        }catch(err){
+            console.log(err)
+            return res.status(401).json({message: "Hết phiên đăng nhập"});
+        }
     }
 }

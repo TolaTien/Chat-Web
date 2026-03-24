@@ -6,7 +6,7 @@ export const uploadStream = (buffer: Buffer) => {
   return new Promise<any>((resolve, reject) => {
 
     const stream = cloudinary.uploader.upload_stream(
-      { folder: "Chat app" },
+      { folder: "Chat app", resource_type: "auto" },
       (error, result) => {
         if (error) reject(error);
         else resolve(result);
@@ -21,7 +21,10 @@ export const uploadStream = (buffer: Buffer) => {
 
 const storage = multer.memoryStorage();
 const upload = multer({
-  storage
+  storage,
+  limits: { 
+    fileSize: 50 * 1024 * 1024 
+  }
 });
 
 export default upload;

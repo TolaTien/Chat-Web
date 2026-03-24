@@ -1,155 +1,108 @@
-import { useState } from "react";
-import {
-  Card,
-  Avatar,
-  Upload,
-  Typography,
-  Row,
-  Col,
-  Spin,
-  Divider,
-} from "antd";
-import {
-  CameraOutlined,
-  UserOutlined,
-  MailOutlined,
-} from "@ant-design/icons";
+import { ChangeEvent, useState } from "react";
+import { Camera, Mail, User } from "lucide-react";
+
 import { useAuthStore } from "../store/useAuthStore";
 
-const { Title, Text } = Typography;
-
-const ProfilePage: React.FC = () => {
+const ProfilePage = () => {
   const { authUser, isUpdatingProfile, updateProfile } = useAuthStore();
   const [selectedImg, setSelectedImg] = useState<string | null>(null);
 
-const handleImageUpload = async (file: File) => {
-  setSelectedImg(URL.createObjectURL(file)); 
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const formData = new FormData();
-  formData.append("avatar", file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSelectedImg(typeof reader.result === "string" ? reader.result : null);
+    };
+    reader.readAsDataURL(file);
 
-  await updateProfile(formData);
+    const formData = new FormData();
+    formData.append("avatar", file);
 
-  return false;
-};
+    await updateProfile(formData);
+  };
+
+  if (!authUser) {
+    return null;
+  }
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        background: "#f5f5f5",
-        padding: 20,
-      }}
-    >
-      <Card
-        style={{ width: 500 }}
-        bodyStyle={{ padding: 30 }}
-      >
-        <div style={{ textAlign: "center", marginBottom: 30 }}>
-          <Title level={3}>Profile</Title>
-          <Text type="secondary">Your profile information</Text>
-        </div>
+    <div className="h-screen pt-20">
+      <div className="max-w-2xl mx-auto p-4 py-8">
+        <div className="bg-base-300 rounded-xl p-6 space-y-8">
+          <div className="text-center">
+            <h1 className="text-2xl font-semibold ">Profile</h1>
+            <p className="mt-2">Your profile information</p>
+          </div>
 
-        {/* Avatar */}
-        <div style={{ textAlign: "center", marginBottom: 30 }}>
-          <Upload
-            showUploadList={false}
-            beforeUpload={handleImageUpload}
-            disabled={isUpdatingProfile}
-          >
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <Avatar
-                size={120}
-                src={selectedImg || authUser?.avt || "/avatar.png"}
-                icon={<UserOutlined />}
+          <div className="flex flex-col items-center gap-4">
+            <div className="relative">
+              <img
+                src={selectedImg || authUser.avt || authUser.profilePic || "/avatar.png"}
+                alt="Profile"
+                className="size-32 rounded-full object-cover border-4 "
               />
-
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  right: 0,
-                  background: "#1677ff",
-                  borderRadius: "50%",
-                  padding: 8,
-                  cursor: "pointer",
-                }}
+              <label
+                htmlFor="avatar-upload"
+                className={`
+                  absolute bottom-0 right-0 
+                  bg-base-content hover:scale-105
+                  p-2 rounded-full cursor-pointer 
+                  transition-all duration-200
+                  ${isUpdatingProfile ? "animate-pulse pointer-events-none" : ""}
+                `}
               >
-                <CameraOutlined style={{ color: "#fff" }} />
+                <Camera className="w-5 h-5 text-base-200" />
+                <input
+                  type="file"
+                  id="avatar-upload"
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={isUpdatingProfile}
+                />
+              </label>
+            </div>
+            <p className="text-sm text-zinc-400">
+              {isUpdatingProfile ? "Uploading..." : "Click the camera icon to update your photo"}
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <div className="text-sm text-zinc-400 flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Full Name
+              </div>
+              <p className="px-4 py-2.5 bg-base-200 rounded-lg border">{authUser?.fullName}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-sm text-zinc-400 flex items-center gap-2">
+                <Mail className="w-4 h-4" />
+                Email Address
+              </div>
+              <p className="px-4 py-2.5 bg-base-200 rounded-lg border">{authUser?.email}</p>
+            </div>
+          </div>
+
+          <div className="mt-6 bg-base-300 rounded-xl p-6">
+            <h2 className="text-lg font-medium  mb-4">Account Information</h2>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between py-2 border-b border-zinc-700">
+                <span>Member Since</span>
+                <span>{authUser.createdAt?.split("T")[0]}</span>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <span>Account Status</span>
+                <span className="text-green-500">Active</span>
               </div>
             </div>
-          </Upload>
-
-          <div style={{ marginTop: 10 }}>
-            {isUpdatingProfile ? (
-              <Spin />
-            ) : (
-              <Text type="secondary">
-                Click camera icon to update your photo
-              </Text>
-            )}
           </div>
         </div>
-
-        <Divider />
-
-        {/* User info */}
-        <Row gutter={[0, 20]}>
-          <Col span={24}>
-            <Text type="secondary">
-              <UserOutlined /> Full Name
-            </Text>
-            <div
-              style={{
-                marginTop: 5,
-                padding: "8px 12px",
-                background: "#fafafa",
-                borderRadius: 6,
-                border: "1px solid #eee",
-              }}
-            >
-              {authUser?.fullName}
-            </div>
-          </Col>
-
-          <Col span={24}>
-            <Text type="secondary">
-              <MailOutlined /> Email Address
-            </Text>
-            <div
-              style={{
-                marginTop: 5,
-                padding: "8px 12px",
-                background: "#fafafa",
-                borderRadius: 6,
-                border: "1px solid #eee",
-              }}
-            >
-              {authUser?.email}
-            </div>
-          </Col>
-        </Row>
-
-        <Divider />
-
-        {/* Account info */}
-        <Title level={5}>Account Information</Title>
-
-        <Row justify="space-between" style={{ marginTop: 10 }}>
-          <Text>Member Since</Text>
-          
-        </Row>
-
-        <Row justify="space-between" style={{ marginTop: 10 }}>
-          <Text>Account Status</Text>
-          <Text style={{ color: "green" }}>Active</Text>
-        </Row>
-      </Card>
+      </div>
     </div>
   );
 };
-
 export default ProfilePage;

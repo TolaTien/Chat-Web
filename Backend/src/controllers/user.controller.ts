@@ -137,14 +137,17 @@ class User {
 
     }
 
-    async checkAuth(req: Request, res: Response) {
-        try{
-            return res.status(200).json(req.user);
-        }catch(err: any){
-            console.log(err);
-            return res.status(500).json({message: "Lỗi server"})
-        }
-    }
+async checkAuth(req: Request, res: Response) {
+  try {
+    const userId = req.user?.userId;
+
+    const user = await Users.findById(userId).select("-password");
+
+    return res.status(200).json(user);
+  } catch (err) {
+    return res.status(500).json({ message: "Lỗi server" });
+  }
+}
 
 }
 

@@ -1,154 +1,116 @@
 import { create } from "zustand";
-import { axiosInstance } from "../axios/axios";
+import { io, type Socket } from "socket.io-client";
 import toast from "react-hot-toast";
-import { AxiosError } from "axios";
+import { axiosInstance } from "../lib/axios";
+import type { AuthStoreState, LoginPayload, SignupPayload, User } from "../types";
 
-interface User {
-  _id: string;
-  fullName: string;
-  email: string;
-  userName?: string;
-  avt?: string;
-  createdAt?: string;
-}
+const BASE_URL = import.meta.env.MODE === "development" ? "http://localhost:3000" : "/";
 
-interface RegisterData {
-  fullName: string;
-  email: string;
-  password: string;
-  userName: string;
-}
+const getErrorMessage = (error: unknown) =>
+  (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
 
-interface LoginData {
-  email: string;
-  password: string;
-}
-
-// interface UpdateProfileData {
-//   fullName?: string;
-//   avt?: string;
-// }
-
-interface ApiResponse {
-  message: string;
-  data: {
-    user: User;
-  };
-}
-
-interface AuthStore {
-  authUser: User | null;
-
-  isCheckingAuth: boolean;
-  isRegistering: boolean;
-  isLoggingIn: boolean;
-  isUpdatingProfile: boolean;
-
-  checkAuth: () => Promise<void>;
-  register: (data: RegisterData) => Promise<void>;
-  login: (data: LoginData) => Promise<void>;
-  logout: () => Promise<void>;
-  updateProfile: (data: FormData) => Promise<void>;
-}
-
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStoreState>((set, get) => ({
   authUser: null,
-
-  isCheckingAuth: true,
-  isRegistering: false,
+  isSigningUp: false,
   isLoggingIn: false,
   isUpdatingProfile: false,
+  isCheckingAuth: true,
+  onlineUsers: [],
+  socket: null,
 
-  // CHECK AUTH
   checkAuth: async () => {
     try {
-      const res = await axiosInstance.get<ApiResponse>("/check");
-
-      set({ authUser: res.data.data.user });
+      const res = await axiosInstance.get<User>("/check");
+      set({ authUser: res.data });
+      get().connectSocket();
     } catch (error) {
-      console.log(error);
+      console.log("checkAuth error:", error);
       set({ authUser: null });
     } finally {
       set({ isCheckingAuth: false });
     }
   },
 
-  // REGISTER
-  register: async (data: RegisterData) => {
-    set({ isRegistering: true });
-
+  signup: async (data: SignupPayload) => {
+    set({ isSigningUp: true });
     try {
-      const res = await axiosInstance.post<ApiResponse>("/register", data);
-
-      set({ authUser: res.data.data.user });
-
+      const res = await axiosInstance.post<{ newUser: User }>("/register", data);
+      set({ authUser: res.data.newUser });
       toast.success("Account created successfully");
+      get().connectSocket();
     } catch (error) {
-      const err = error as AxiosError<{ message: string }>;
-
-      toast.error(err.response?.data?.message || "Register failed");
+      console.log(error);
+      toast.error(getErrorMessage(error) || "Signup failed");
     } finally {
-      set({ isRegistering: false });
+      set({ isSigningUp: false });
     }
   },
 
-  // LOGIN
-  login: async (data: LoginData) => {
+  login: async (data: LoginPayload) => {
     set({ isLoggingIn: true });
-
     try {
-      const res = await axiosInstance.post<ApiResponse>("/login", data);
-
+      const res = await axiosInstance.post<{ data: { user: User } }>("/login", data);
       set({ authUser: res.data.data.user });
-
       toast.success("Logged in successfully");
+      get().connectSocket();
     } catch (error) {
-      const err = error as AxiosError<{ message: string }>;
-
-      toast.error(err.response?.data?.message || "Login failed");
+      console.log(error);
+      toast.error(getErrorMessage(error) || "Login failed");
     } finally {
       set({ isLoggingIn: false });
     }
   },
 
-  // LOGOUT
   logout: async () => {
     try {
       await axiosInstance.post("/logout");
-
+      get().disconnectSocket();
       set({ authUser: null });
-
       toast.success("Logged out successfully");
     } catch (error) {
-      const err = error as AxiosError<{ message: string }>;
-
-      toast.error(err.response?.data?.message || "Logout failed");
+      console.log(error);
+      toast.error(getErrorMessage(error) || "Logout failed");
     }
   },
 
-  // UPDATE PROFILE
   updateProfile: async (data: FormData) => {
     set({ isUpdatingProfile: true });
-
     try {
-      const res = await axiosInstance.put("/upload", data, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-        withCredentials: true
-      });
-
+      const res = await axiosInstance.put<{ data: User }>("/upload", data);
       set({ authUser: res.data.data });
-
       toast.success("Profile updated successfully");
     } catch (error) {
-      const err = error as AxiosError<{ message: string }>;
-
-      console.log("Error updating profile:", err);
-
-      toast.error(err.response?.data?.message || "Update failed");
+      console.log("updateProfile error:", error);
+      toast.error(getErrorMessage(error) || (error as Error).message);
     } finally {
       set({ isUpdatingProfile: false });
+    }
+  },
+
+  connectSocket: () => {
+    const { authUser, socket } = get();
+    if (!authUser || socket?.connected) return;
+
+    const newSocket: Socket = io(BASE_URL, {
+      query: {
+        userId: authUser._id || authUser.userId || authUser.userName,
+      },
+      withCredentials: true,
+    });
+
+    newSocket.connect();
+    set({ socket: newSocket });
+
+    newSocket.on("getOnlineUsers", (userIds: string[]) => {
+      set({ onlineUsers: userIds });
+    });
+  },
+
+  disconnectSocket: () => {
+    const { socket } = get();
+    if (socket?.connected) {
+      socket.disconnect();
+      set({ socket: null });
     }
   },
 }));
