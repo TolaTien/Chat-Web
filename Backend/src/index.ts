@@ -1,11 +1,11 @@
 import express, {Application, Request, Response} from "express";
 import "dotenv/config"
 import {connectDB} from "./config/connectDB";
-import apiRouter from "./routes/index.routes"
+import apiRouter from "./routes/index.routes";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import {app, server} from "./config/socket";
 import path from "path";
+import {app, server} from "./config/socket";
 
 
 const PORT = process.env.PORT;
@@ -24,13 +24,14 @@ app.use(apiRouter )
 app.use("/uploads", express.static("uploads"))
 
 if (process.env.NODE_ENV === "production") {
-  const frontendDistPath = path.join(__dirname, "../frontend/dist");
+  const frontendDistPath = path.join(__dirname, "../Frontend/dist");
   app.use(express.static(frontendDistPath));
 
   app.get("*", (req: Request, res: Response) => {
     res.sendFile(path.join(frontendDistPath, "index.html"));
   });
 }
+
 
 server.listen(PORT, () =>{
     console.log(`Server is running ${PORT}`);
