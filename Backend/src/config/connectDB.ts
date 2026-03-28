@@ -1,6 +1,6 @@
 import mongoose  from "mongoose";
 
-const MONGODB_URL = process.env.MONGODB_URL as string
+const MONGODB_URL = process.env.MONGODB_URI as string
 
 export const connectDB = async () => {
     try {
