@@ -9,15 +9,19 @@ import { getReceiverSocketId, io } from "../config/socket";
 
 class Message {
 
-    // Lấy tất cả users để hiển thị trong Sidebar
+    // Lấy tất cả bạn bè để hiển thị trong Sidebar
     async getAllUsersForSidebar(req: Request, res: Response){
         try{
             const loggedId = req.user?.userId;
-            const allUsers = await Users.find({ _id: { $ne: loggedId }}).select("-password");
+            const user = await Users.findById(loggedId).populate("friends", "-password");
 
-            res.status(200).json(allUsers)
+            if (!user) {
+                return res.status(404).json({ message: "Người dùng không tồn tại" });
+            }
+
+            res.status(200).json(user.friends)
         }catch(err: any){
-            console.log("Lấy dữ liệu người dùng thất bại", err);
+            console.log("Lấy danh sách bạn bè thất bại", err);
             return res.status(500).json({ message: "Lỗi server" })
         }
     }
@@ -28,6 +32,13 @@ class Message {
         try{
             const {id: userToChatId} = req.params;
             const myId = req.user?.userId;
+
+            // Kiểm tra xem có phải là bạn bè không
+            const currentUser = await Users.findById(myId);
+            if (!currentUser?.friends.includes(userToChatId as any)) {
+                return res.status(403).json({ message: "Bạn chỉ có thể xem tin nhắn của bạn bè" });
+            }
+
             const messages = await Messages.find({
                 $or: [
                     {senderId: myId, receiverId: userToChatId},
@@ -49,6 +60,11 @@ class Message {
             const {id: userToChatId} = req.params;
             const { text }  = req.body;
 
+            // Kiểm tra xem có phải là bạn bè không
+            const currentUser = await Users.findById(myId);
+            if (!currentUser?.friends.includes(userToChatId as any)) {
+                return res.status(403).json({ message: "Bạn chỉ có thể gửi tin nhắn cho bạn bè" });
+            }
 
             let imageUrl;
             if(req.file){

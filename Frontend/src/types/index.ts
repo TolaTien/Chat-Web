@@ -9,6 +9,8 @@ export interface User {
   userName?: string;
   userId?: string;
   createdAt?: string;
+  friends?: string[];
+  friendRequests?: string[] | User[];
 }
 
 export interface Message {
@@ -40,6 +42,9 @@ export interface AuthStoreState {
   isCheckingAuth: boolean;
   onlineUsers: string[];
   socket: Socket | null;
+  friendRequests: User[];
+  isSearchingUsers: boolean;
+  searchResults: User[];
   checkAuth: () => Promise<void>;
   signup: (data: SignupPayload) => Promise<void>;
   login: (data: LoginPayload) => Promise<void>;
@@ -47,6 +52,12 @@ export interface AuthStoreState {
   updateProfile: (data: FormData) => Promise<void>;
   connectSocket: () => void;
   disconnectSocket: () => void;
+  searchUsers: (userName: string) => Promise<void>;
+  sendFriendRequest: (friendId: string) => Promise<void>;
+  acceptFriendRequest: (friendId: string) => Promise<void>;
+  rejectFriendRequest: (friendId: string) => Promise<void>;
+  getFriendRequests: () => Promise<void>;
+  unfriend: (friendId: string) => Promise<void>;
 }
 
 export interface ChatStoreState {

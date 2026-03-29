@@ -1,13 +1,15 @@
-import { X } from "lucide-react";
+import { X, UserMinus } from "lucide-react";
 
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 
 const ChatHeader = () => {
   const { selectedUser, setSelectedUser } = useChatStore();
-  const { onlineUsers } = useAuthStore();
+  const { onlineUsers, authUser, unfriend } = useAuthStore();
 
   if (!selectedUser) return null;
+
+  const isFriend = (authUser?.friends as any)?.includes(selectedUser._id);
 
   return (
     <div className="p-2.5 border-b border-base-300">
@@ -27,9 +29,20 @@ const ChatHeader = () => {
           </div>
         </div>
 
-        <button onClick={() => setSelectedUser(null)}>
-          <X />
-        </button>
+        <div className="flex items-center gap-2">
+          {isFriend && (
+            <button 
+              onClick={() => unfriend(selectedUser._id)}
+              className="btn btn-ghost btn-sm text-error"
+              title="Unfriend"
+            >
+              <UserMinus className="size-5" />
+            </button>
+          )}
+          <button onClick={() => setSelectedUser(null)}>
+            <X />
+          </button>
+        </div>
       </div>
     </div>
   );

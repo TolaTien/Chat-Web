@@ -38,12 +38,30 @@ const ChatContainer = () => {
 
   if (!selectedUser || !authUser) return null;
 
+  const isFriend = (authUser?.friends as any)?.includes(selectedUser._id);
+
   if (isMessagesLoading) {
     return (
       <div className="flex-1 flex flex-col overflow-auto">
         <ChatHeader />
         <MessageSkeleton />
-        <MessageInput />
+        {isFriend && <MessageInput />}
+      </div>
+    );
+  }
+
+  if (!isFriend) {
+    return (
+      <div className="flex-1 flex flex-col overflow-auto">
+        <ChatHeader />
+        <div className="flex-1 flex flex-col items-center justify-center p-4 text-center space-y-4">
+          <div className="bg-base-200 p-6 rounded-2xl">
+            <h3 className="text-xl font-bold">Not Friends Yet</h3>
+            <p className="text-base-content/70 mt-2">
+              You need to be friends with <strong>{selectedUser.fullName}</strong> to start chatting.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
